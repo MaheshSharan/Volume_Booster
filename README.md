@@ -1,41 +1,30 @@
-## Volume Booster 
+# Volume Booster
 
-**Turn up the tunes on your tab!**
+A Chrome extension that amplifies the audio of your current browser tab up to 600%.
 
-Volume Booster is your secret weapon for blasting audio on your current tab.  No more struggling with tiny speakers or muffled sound – just pure, amplified audio bliss.
+## Features
 
-Boost that volume! 🎧
+- Adjust volume from 10% to 600% using a smooth slider
+- Volume persists across page navigations within the same tab
+- Mute toggle with one-click restore
+- Reset to 100% or max boost to 600% instantly
+- Per-tab volume memory using local storage
+- Automatic storage cleanup when tabs are closed
+- Error handling for restricted pages (chrome://, edge://, etc.)
 
-**Features:**
+## Installation
 
-* **Simple and intuitive:** Adjust the volume with a slider in the popup window.
-* **Precise control:** Set the volume level from 10% to 400%.
-* **Real-time feedback:** The volume label updates instantly as you adjust the slider.
+1. Download or clone this repository.
+2. Open Chrome and navigate to `chrome://extensions`.
+3. Enable "Developer mode" in the top right corner.
+4. Click "Load unpacked" and select the extracted project folder.
 
-**Installation:**
+## Usage
 
-1. **Download:** Grab the latest release ZIP file from the releases section.
-2. **Developer Mode:** Open Chrome and navigate to `chrome://extensions`. Enable "Developer mode" in the top right corner.
-3. **Load Unpacked:** Click "Load unpacked" and select the downloaded ZIP file.
+1. Pin the extension, then click the Volume Booster icon in your toolbar.
+2. The popup displays the title of your active tab.
+3. Use the slider, mute, reset, or max boost controls to adjust volume.
 
-**Usage:**
+## License
 
-1. Pin the Extension  then Click the Volume Booster icon in your Chrome toolbar.
-2. The popup window will display the title of your active tab.
-3. Use the slider to adjust the volume level.
-
-**Note:**
-
-* This extension requires manual installation through Chrome's developer tools.
-* The volume boost applies only to the currently active tab.
-
-**Contributing:**
-
-We love hearing from our users! If you have any suggestions, bug reports, or want to contribute to making Volume Booster even better, please open an issue or submit a pull request.
-
-**License:**
-
-This project is licensed under the MIT License - see the [LICENSE](https://github.com/MaheshSharan/Volume_Booster/blob/main/LICENSE) file for details.
-
-
-
+This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.
