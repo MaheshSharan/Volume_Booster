@@ -3,167 +3,141 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Tab Volume Booster</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
-      rel="stylesheet"
-    />
+    <meta name="color-scheme" content="dark" />
+    <title>Volume Booster</title>
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
     <div class="container">
-      <!-- Decorative background elements -->
-      <div class="bg-glow bg-glow-1"></div>
-      <div class="bg-glow bg-glow-2"></div>
-
-      <header>
-        <div class="logo-row">
+      <header class="header">
+        <div class="header-top">
           <svg
-            class="logo-icon"
+            class="header-icon"
             viewBox="0 0 24 24"
             fill="none"
-            xmlns="http://www.w3.org/2000/svg"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
           >
-            <path d="M11 5L6 9H2V15H6L11 19V5Z" fill="currentColor" />
-            <path
-              d="M15.54 8.46C16.48 9.4 17.05 10.65 17.05 12C17.05 13.35 16.48 14.6 15.54 15.54"
-              stroke="currentColor"
-              stroke-width="1.8"
-              stroke-linecap="round"
-            />
-            <path
-              d="M19.07 4.93C20.94 6.8 22.01 9.33 22.01 12C22.01 14.67 20.94 17.2 19.07 19.07"
-              stroke="currentColor"
-              stroke-width="1.8"
-              stroke-linecap="round"
-            />
+            <path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" />
+            <path d="M16 9a5 5 0 0 1 0 6" />
+            <path d="M19.364 18.364a9 9 0 0 0 0-12.728" />
           </svg>
-          <h1>Volume Booster</h1>
+          <h1 class="title">Volume Booster</h1>
+          <div id="volumeStatus" class="status-pill" aria-live="polite">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span id="statusText" class="status-text">Normal</span>
+          </div>
         </div>
-        <p id="tabTitle" title="">Loading tab...</p>
+        <p id="tabTitle" class="tab-title" title="">Loading tab...</p>
       </header>
 
-      <main>
-        <!-- Volume display -->
-        <div class="volume-display">
-          <span id="volumeValue" class="volume-number">100</span>
-          <span class="volume-percent">%</span>
-        </div>
-
-        <!-- Volume status badge -->
-        <div id="volumeStatus" class="volume-status normal">Normal</div>
-
-        <!-- Slider -->
-        <div class="slider-wrapper">
-          <span class="slider-label-min">10</span>
-          <div class="slider-container">
-            <div id="sliderFill" class="slider-fill"></div>
-            <input
-              type="range"
-              id="volumeSlider"
-              min="10"
-              max="600"
-              value="100"
-              step="10"
-            />
+      <main class="main">
+        <div id="sliderRow" class="slider-readout-row">
+          <input
+            type="range"
+            id="volumeSlider"
+            aria-label="Tab volume percentage"
+            aria-valuetext="100 percent"
+            min="10"
+            max="600"
+            value="100"
+            step="10"
+          />
+          <div class="volume-display" aria-live="polite">
+            <span id="volumeValue" class="volume-number">100</span><span class="volume-percent">%</span>
           </div>
-          <span class="slider-label-max">600</span>
+          <div class="slider-bounds" aria-hidden="true">
+            <span>10%</span>
+            <span>600%</span>
+          </div>
         </div>
 
-        <!-- Controls -->
-        <div class="controls">
-          <button id="muteBtn" class="control-btn" title="Mute / Unmute">
+        <div id="notice" class="notice hidden" role="status"></div>
+
+        <div id="controlsRow" class="controls">
+          <button
+            id="muteBtn"
+            type="button"
+            class="btn btn-secondary"
+            aria-pressed="false"
+            title="Mute or unmute tab"
+          >
             <svg
               id="muteIcon"
               viewBox="0 0 24 24"
               fill="none"
-              xmlns="http://www.w3.org/2000/svg"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
             >
-              <path d="M11 5L6 9H2V15H6L11 19V5Z" fill="currentColor" />
-              <path
-                d="M15.54 8.46C16.48 9.4 17.05 10.65 17.05 12C17.05 13.35 16.48 14.6 15.54 15.54"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-              />
+              <path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" />
+              <path d="M16 9a5 5 0 0 1 0 6" />
             </svg>
             <svg
               id="mutedIcon"
               class="hidden"
               viewBox="0 0 24 24"
               fill="none"
-              xmlns="http://www.w3.org/2000/svg"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
             >
-              <path d="M11 5L6 9H2V15H6L11 19V5Z" fill="currentColor" />
-              <line
-                x1="16"
-                y1="9"
-                x2="22"
-                y2="15"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-              />
-              <line
-                x1="22"
-                y1="9"
-                x2="16"
-                y2="15"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-              />
+              <path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" />
+              <line x1="22" y1="9" x2="16" y2="15" />
+              <line x1="16" y1="9" x2="22" y2="15" />
             </svg>
+            <span id="muteLabel">Mute</span>
           </button>
 
-          <button id="resetBtn" class="control-btn" title="Reset to 100%">
+          <button
+            id="resetBtn"
+            type="button"
+            class="btn btn-secondary"
+            title="Reset volume to 100%"
+          >
             <svg
               viewBox="0 0 24 24"
               fill="none"
-              xmlns="http://www.w3.org/2000/svg"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
             >
-              <path
-                d="M3 12C3 7.02944 7.02944 3 12 3C16.9706 3 21 7.02944 21 12C21 16.9706 16.9706 21 12 21C9.51472 21 7.26472 20.0196 5.63604 18.3909"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-              />
-              <path
-                d="M3 5V9H7"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              />
+              <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+              <path d="M3 3v5h5" />
             </svg>
             <span>Reset</span>
           </button>
 
           <button
             id="boostBtn"
-            class="control-btn boost"
-            title="Max Boost (600%)"
+            type="button"
+            class="btn btn-primary"
+            title="Set volume to 600%"
           >
             <svg
               viewBox="0 0 24 24"
               fill="none"
-              xmlns="http://www.w3.org/2000/svg"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
             >
-              <path
-                d="M13 2L4 14H11L10 22L20 10H13L13 2Z"
-                fill="currentColor"
-              />
+              <path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z" />
             </svg>
             <span>Max</span>
           </button>
         </div>
       </main>
-
-      <footer>
-        <p>&copy; <span id="footerYear"></span> Volume Booster</p>
-      </footer>
     </div>
     <script src="popup.js"></script>
   </body>

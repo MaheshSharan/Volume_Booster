@@ -1,5 +1,28 @@
 # Changelog
 
+## v1.2 - 2026-12-19
+
+### Added
+- `DynamicsCompressorNode` limiter between gain and output to reduce clipping at high boost levels
+- Cross-origin media fallback (native volume up to 100% + mute) with popup notice instead of silencing non-CORS streams
+- Autoplay resume handling (`ctx.resume()` + one-shot `pointerdown`/`keydown` listener) with popup notice
+- `allFrames: true` injection and guarded `MutationObserver` for iframes and dynamic `<audio>`/`<video>` players
+- Theme-adaptive toolbar icons (`icon-light-*` / `icon-dark-*` at 16, 48, 128px) synced via `prefers-color-scheme` and restored on startup
+- `Home` (10%) and `End` (600%) keyboard shortcuts on the volume slider
+
+### Fixed
+- Mute state now persists across popup reopen and page navigation
+- Removed duplicate `setVolume` from `popup/popup.js`; all injection runs through `background.js`
+- Slider keyboard handler now ignores non-navigation keys
+- Expanded restricted-page detection; restricted tabs now hide controls and show a centered message
+- Aligned slider track and percentage readout horizontally on a shared grid row
+
+### Changed
+- Switched per-tab storage to `chrome.storage.session` (resets on browser restart)
+- Removed redundant `activeTab` permission from `manifest.json`
+- Rebuilt popup UI as a compact 304px dark monochrome layout with system fonts, native custom-property slider, `tabular-nums` readout, and reduced-motion support
+- Migrated extension scripts to `async/await` and bumped version to `1.2`
+
 ## v1.1 - 2026-03-04
 
 ### Added
