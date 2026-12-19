@@ -1,242 +1,316 @@
 // popup.js — Tab Volume Booster Popup Controller
 
-document.addEventListener("DOMContentLoaded", () => {
-  // --- DOM References ---
+const MIN_VOL = 10;
+const MAX_VOL = 600;
+const STEP_VOL = 10;
+const DEFAULT_STATE = { volume: 100, muted: false };
+
+const RESTRICTED_PREFIXES = [
+  "chrome://",
+  "edge://",
+  "chrome-extension://",
+  "chrome-search://",
+  "devtools://",
+  "about:",
+  "view-source:",
+];
+
+function isRestrictedUrl(url) {
+  if (!url) return false;
+  const lower = url.toLowerCase();
+  if (RESTRICTED_PREFIXES.some((prefix) => lower.startsWith(prefix))) {
+    return true;
+  }
+  return (
+    lower.startsWith("https://chromewebstore.google.com") ||
+    lower.startsWith("https://chrome.google.com/webstore")
+  );
+}
+
+function clampVolume(value) {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return DEFAULT_STATE.volume;
+  return Math.min(MAX_VOL, Math.max(MIN_VOL, num));
+}
+
+function storageKey(tabId) {
+  return `tab_${tabId}`;
+}
+
+async function sendThemeIcon(isDark) {
+  try {
+    await chrome.runtime.sendMessage({
+      action: "setThemeIcon",
+      isDark: Boolean(isDark),
+    });
+  } catch {
+    // Ignore if background service worker isn't ready
+  }
+}
+
+document.addEventListener("DOMContentLoaded", async () => {
+  const sliderRow = document.getElementById("sliderRow");
+  const controlsRow = document.getElementById("controlsRow");
   const slider = document.getElementById("volumeSlider");
   const volumeValue = document.getElementById("volumeValue");
   const volumeStatus = document.getElementById("volumeStatus");
-  const sliderFill = document.getElementById("sliderFill");
+  const statusText = document.getElementById("statusText");
   const muteBtn = document.getElementById("muteBtn");
   const muteIcon = document.getElementById("muteIcon");
   const mutedIcon = document.getElementById("mutedIcon");
+  const muteLabel = document.getElementById("muteLabel");
   const resetBtn = document.getElementById("resetBtn");
   const boostBtn = document.getElementById("boostBtn");
   const tabTitle = document.getElementById("tabTitle");
-  const footerYear = document.getElementById("footerYear");
+  const notice = document.getElementById("notice");
 
-  // --- State ---
+  // Sync theme-adaptive toolbar icon with browser color scheme
+  const colorSchemeMq = window.matchMedia("(prefers-color-scheme: dark)");
+  void sendThemeIcon(colorSchemeMq.matches);
+  colorSchemeMq.addEventListener("change", (e) => {
+    void sendThemeIcon(e.matches);
+  });
+
   let currentTabId = null;
-  let isMuted = false;
-  let volumeBeforeMute = 100;
+  let currentVolume = DEFAULT_STATE.volume;
+  let isMuted = DEFAULT_STATE.muted;
+  let isRestricted = false;
+  let lastSentKey = null;
 
-  // --- Dynamic Footer Year ---
-  footerYear.textContent = new Date().getFullYear();
-
-  // --- Init: Query Active Tab ---
-  chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-    if (!tabs || tabs.length === 0) {
-      tabTitle.textContent = "No active tab";
-      return;
-    }
-
-    const tab = tabs[0];
-    currentTabId = tab.id;
-    tabTitle.textContent = tab.title || "Untitled";
-    tabTitle.title = tab.title || "";
-
-    // Restore saved volume
-    const key = `volume_${currentTabId}`;
-    chrome.storage.local.get([key], (result) => {
-      if (chrome.runtime.lastError) {
-        console.warn("[Volume Booster] Storage read error:", chrome.runtime.lastError.message);
-        return;
-      }
-
-      const savedVolume = Number(result[key]) || 100;
-      slider.value = savedVolume;
-      updateUI(savedVolume);
-    });
-  });
-
-  // --- Slider Input ---
-  slider.addEventListener("input", () => {
-    const volume = Number(slider.value);
-
-    // Un-mute if user moves slider
-    if (isMuted) {
-      isMuted = false;
-      updateMuteUI();
-    }
-
-    updateUI(volume);
-    saveAndApplyVolume(volume);
-  });
-
-  // --- Keyboard support for slider ---
-  slider.addEventListener("keydown", (e) => {
-    let volume = Number(slider.value);
-    if (e.key === "ArrowRight" || e.key === "ArrowUp") {
-      volume = Math.min(600, volume + 10);
-      e.preventDefault();
-    } else if (e.key === "ArrowLeft" || e.key === "ArrowDown") {
-      volume = Math.max(10, volume - 10);
-      e.preventDefault();
-    }
-    slider.value = volume;
-    if (isMuted) {
-      isMuted = false;
-      updateMuteUI();
-    }
-    updateUI(volume);
-    saveAndApplyVolume(volume);
-  });
-
-  // --- Mute Button ---
-  muteBtn.addEventListener("click", () => {
-    if (isMuted) {
-      // Unmute: restore previous volume
-      isMuted = false;
-      slider.value = volumeBeforeMute;
-      updateUI(volumeBeforeMute);
-      saveAndApplyVolume(volumeBeforeMute);
-    } else {
-      // Mute: save current volume and set to 0
-      volumeBeforeMute = Number(slider.value);
-      isMuted = true;
-      updateUI(0);
-      applyVolume(0);
-    }
-    updateMuteUI();
-  });
-
-  // --- Reset Button ---
-  resetBtn.addEventListener("click", () => {
-    isMuted = false;
-    updateMuteUI();
-    slider.value = 100;
-    updateUI(100);
-    saveAndApplyVolume(100);
-  });
-
-  // --- Max Boost Button ---
-  boostBtn.addEventListener("click", () => {
-    isMuted = false;
-    updateMuteUI();
-    slider.value = 600;
-    updateUI(600);
-    saveAndApplyVolume(600);
-  });
-
-  // =========================
-  //   Helper Functions
-  // =========================
-
-  function updateUI(volume) {
-    // Volume number
-    volumeValue.textContent = isMuted ? "0" : volume;
-
-    // Determine tier
-    const tier = getTier(volume);
-
-    // Volume number gradient class
-    volumeValue.className = "volume-number" + (isMuted ? " muted" : tier ? ` ${tier}` : "");
-
-    // Status badge
-    if (isMuted) {
-      volumeStatus.textContent = "Muted";
-      volumeStatus.className = "volume-status muted-status";
-    } else if (volume <= 100) {
-      volumeStatus.textContent = volume < 50 ? "Low" : "Normal";
-      volumeStatus.className = "volume-status normal";
-    } else if (volume <= 300) {
-      volumeStatus.textContent = "Boosted";
-      volumeStatus.className = "volume-status boosted";
-    } else {
-      volumeStatus.textContent = "Extreme";
-      volumeStatus.className = "volume-status extreme";
-    }
-
-    // Slider fill
-    const min = Number(slider.min);
-    const max = Number(slider.max);
-    const displayVol = isMuted ? min : volume;
-    const pct = ((displayVol - min) / (max - min)) * 100;
-    sliderFill.style.width = pct + "%";
-    sliderFill.className = "slider-fill" + (tier ? ` ${tier}` : "");
-
-    // Slider thumb class
-    slider.className = tier || "";
+  function syncSliderProps(value) {
+    slider.style.setProperty("--attr-min", String(MIN_VOL));
+    slider.style.setProperty("--attr-max", String(MAX_VOL));
+    slider.style.setProperty("--control-value", String(value));
   }
 
-  function getTier(volume) {
-    if (volume > 300) return "extreme";
-    if (volume > 100) return "boosted";
-    return "";
+  function setControlsDisabled(disabled) {
+    slider.disabled = disabled;
+    muteBtn.disabled = disabled;
+    resetBtn.disabled = disabled;
+    boostBtn.disabled = disabled;
+  }
+
+  function showNotice(text, centered = false) {
+    notice.classList.toggle("centered", centered);
+    if (!text) {
+      notice.textContent = "";
+      notice.classList.add("hidden");
+      return;
+    }
+    notice.textContent = text;
+    notice.classList.remove("hidden");
+  }
+
+  function setRestrictedState(message) {
+    isRestricted = true;
+    setControlsDisabled(true);
+    sliderRow.classList.add("hidden");
+    controlsRow.classList.add("hidden");
+    volumeStatus.className = "status-pill restricted";
+    statusText.textContent = "Restricted";
+    showNotice(message || "Audio controls aren't available on this page.", true);
   }
 
   function updateMuteUI() {
     muteIcon.classList.toggle("hidden", isMuted);
     mutedIcon.classList.toggle("hidden", !isMuted);
     muteBtn.classList.toggle("active", isMuted);
+    muteBtn.setAttribute("aria-pressed", String(isMuted));
+    muteLabel.textContent = isMuted ? "Muted" : "Mute";
   }
 
-  function saveAndApplyVolume(volume) {
-    if (currentTabId === null) return;
+  function updateUI() {
+    if (isRestricted) return;
 
-    const key = `volume_${currentTabId}`;
-    const numVolume = Number(volume);
+    slider.value = String(currentVolume);
+    syncSliderProps(currentVolume);
+    slider.classList.toggle("dimmed", isMuted);
+    slider.setAttribute(
+      "aria-valuetext",
+      isMuted ? "Muted" : `${currentVolume} percent`
+    );
 
-    // Save to storage (always as a number)
-    chrome.storage.local.set({ [key]: numVolume }, () => {
-      if (chrome.runtime.lastError) {
-        console.warn("[Volume Booster] Storage write error:", chrome.runtime.lastError.message);
-      }
-    });
+    volumeValue.textContent = isMuted ? "0" : String(currentVolume);
+    volumeValue.classList.toggle("dimmed", isMuted);
 
-    applyVolume(numVolume);
+    if (isMuted) {
+      volumeStatus.className = "status-pill muted";
+      statusText.textContent = "Muted";
+    } else if (currentVolume === MAX_VOL) {
+      volumeStatus.className = "status-pill high";
+      statusText.textContent = "Max";
+    } else if (currentVolume > 300) {
+      volumeStatus.className = "status-pill high";
+      statusText.textContent = "High";
+    } else if (currentVolume > 100) {
+      volumeStatus.className = "status-pill boosted";
+      statusText.textContent = "Boosted";
+    } else if (currentVolume < 50) {
+      volumeStatus.className = "status-pill";
+      statusText.textContent = "Low";
+    } else {
+      volumeStatus.className = "status-pill";
+      statusText.textContent = "Normal";
+    }
+
+    updateMuteUI();
   }
 
-  function applyVolume(volume) {
-    if (currentTabId === null) return;
+  async function saveAndApply(volume, muted) {
+    if (currentTabId === null || isRestricted) return;
+
+    const nextVolume = clampVolume(volume);
+    const nextMuted = Boolean(muted);
+    const dedupeKey = `${nextVolume}:${nextMuted}`;
+    if (dedupeKey === lastSentKey) return;
+    lastSentKey = dedupeKey;
 
     try {
-      chrome.scripting.executeScript(
-        {
-          target: { tabId: currentTabId },
-          func: setVolume,
-          args: [Number(volume)],
-        },
-        () => {
-          if (chrome.runtime.lastError) {
-            const msg = chrome.runtime.lastError.message || "";
-            // Don't warn for restricted tabs
-            if (!msg.toLowerCase().includes("cannot access") && !msg.toLowerCase().includes("chrome://")) {
-              console.warn("[Volume Booster] Injection error:", msg);
-            }
-          }
-        }
-      );
+      await chrome.storage.session.set({
+        [storageKey(currentTabId)]: { volume: nextVolume, muted: nextMuted },
+      });
     } catch (err) {
-      console.warn("[Volume Booster] executeScript failed:", err.message);
+      console.warn("[Volume Booster] Storage write error:", err?.message || err);
+    }
+
+    try {
+      const res = await chrome.runtime.sendMessage({
+        action: "applyVolume",
+        tabId: currentTabId,
+        volume: nextVolume,
+        muted: nextMuted,
+      });
+
+      if (!res) {
+        showNotice("Unable to reach extension background.");
+        return;
+      }
+
+      if (res.restricted) {
+        setRestrictedState("Audio controls aren't available on this page.");
+        return;
+      }
+
+      if (!res.ok) {
+        showNotice(res.error || "Could not apply volume on this tab.");
+        return;
+      }
+
+      if (res.corsSkipped > 0) {
+        const noun = res.corsSkipped === 1 ? "element" : "elements";
+        showNotice(`${res.corsSkipped} cross-origin media ${noun} limited to native volume.`);
+      } else if (res.suspended) {
+        showNotice("Audio context suspended — click the page to resume.");
+      } else {
+        showNotice("");
+      }
+    } catch (err) {
+      console.warn("[Volume Booster] sendMessage error:", err?.message || err);
+      showNotice("Could not apply volume on this tab.");
     }
   }
-});
 
-// --- Injected into the content page ---
-function setVolume(volume) {
+  // --- Slider Input ---
+  slider.addEventListener("input", () => {
+    currentVolume = clampVolume(slider.value);
+    if (isMuted) {
+      isMuted = false;
+    }
+    updateUI();
+    void saveAndApply(currentVolume, isMuted);
+  });
+
+  // --- Slider Keyboard Support ---
+  slider.addEventListener("keydown", (e) => {
+    let nextVolume = currentVolume;
+
+    switch (e.key) {
+      case "ArrowRight":
+      case "ArrowUp":
+        nextVolume = clampVolume(currentVolume + STEP_VOL);
+        break;
+      case "ArrowLeft":
+      case "ArrowDown":
+        nextVolume = clampVolume(currentVolume - STEP_VOL);
+        break;
+      case "Home":
+        nextVolume = MIN_VOL;
+        break;
+      case "End":
+        nextVolume = MAX_VOL;
+        break;
+      default:
+        return;
+    }
+
+    e.preventDefault();
+    currentVolume = nextVolume;
+    if (isMuted) {
+      isMuted = false;
+    }
+    updateUI();
+    void saveAndApply(currentVolume, isMuted);
+  });
+
+  // --- Mute Toggle ---
+  muteBtn.addEventListener("click", () => {
+    isMuted = !isMuted;
+    updateUI();
+    void saveAndApply(currentVolume, isMuted);
+  });
+
+  // --- Reset (100%) ---
+  resetBtn.addEventListener("click", () => {
+    currentVolume = 100;
+    isMuted = false;
+    updateUI();
+    void saveAndApply(currentVolume, isMuted);
+  });
+
+  // --- Max Boost (600%) ---
+  boostBtn.addEventListener("click", () => {
+    currentVolume = MAX_VOL;
+    isMuted = false;
+    updateUI();
+    void saveAndApply(currentVolume, isMuted);
+  });
+
+  // --- Initialize ---
   try {
-    const ctx = window.__vb_audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-    const gain = window.__vb_gainNode || ctx.createGain();
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (!tab || tab.id == null) {
+      tabTitle.textContent = "No active tab";
+      setRestrictedState("Open a tab with audio or video to adjust volume.");
+      return;
+    }
 
-    window.__vb_audioCtx = ctx;
-    window.__vb_gainNode = gain;
+    currentTabId = tab.id;
+    const title = tab.title || "Untitled";
+    tabTitle.textContent = title;
+    tabTitle.title = title;
 
-    gain.gain.value = volume / 100;
+    if (isRestrictedUrl(tab.url)) {
+      setRestrictedState("Audio controls aren't available on browser pages.");
+      return;
+    }
 
-    const mediaElements = document.querySelectorAll("audio, video");
-    mediaElements.forEach((el) => {
-      if (!el.__vb_source) {
-        try {
-          const source = ctx.createMediaElementSource(el);
-          source.connect(gain).connect(ctx.destination);
-          el.__vb_source = source;
-        } catch (e) {
-          // Element may already have a source from another context
-          console.warn("[Volume Booster] Could not connect element:", e.message);
-        }
-      }
-    });
-  } catch (e) {
-    console.warn("[Volume Booster] setVolume error:", e.message);
+    const key = storageKey(currentTabId);
+    const result = await chrome.storage.session.get([key]);
+    const saved = result?.[key];
+
+    if (saved && typeof saved === "object") {
+      currentVolume = clampVolume(saved.volume);
+      isMuted = Boolean(saved.muted);
+    } else {
+      currentVolume = DEFAULT_STATE.volume;
+      isMuted = DEFAULT_STATE.muted;
+    }
+
+    lastSentKey = `${currentVolume}:${isMuted}`;
+    updateUI();
+  } catch (err) {
+    console.warn("[Volume Booster] Init error:", err?.message || err);
+    tabTitle.textContent = "Unavailable";
+    setRestrictedState("Could not read tab state.");
   }
-}
+});
