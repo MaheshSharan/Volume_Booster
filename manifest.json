@@ -1,19 +1,29 @@
 {
   "manifest_version": 3,
   "name": "Tab Volume Booster",
-  "version": "1.1",
-  "description": "Overclock and boost the volume of the current tab up to 600%.",
-  "permissions": ["tabs", "storage", "scripting", "activeTab"],
-  "host_permissions": ["<all_urls>"],
+  "version": "2.0.0",
+  "description": "Boost the volume of the current tab up to 600%.",
+  "minimum_chrome_version": "102",
+  "permissions": ["activeTab", "storage"],
   "icons": {
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
   },
   "action": {
+    "default_title": "Volume Booster",
     "default_popup": "popup/popup.html"
   },
   "background": {
     "service_worker": "background.js"
-  }
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "run_at": "document_start",
+      "all_frames": true,
+      "match_about_blank": true
+    }
+  ]
 }
